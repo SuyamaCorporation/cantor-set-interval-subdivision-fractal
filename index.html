@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カントール集合 区間 再帰細分 フラクタル</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #111827; }
+  input[type=range] { accent-color: #10b981; }
+  input[type=color] { border: none; background: none; cursor: pointer; }
+</style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col items-center p-4">
+<h1 class="text-2xl font-bold mb-4 text-emerald-400">カントール集合 区間 再帰細分 フラクタル</h1>
+<div class="flex flex-wrap gap-4 mb-4 items-center justify-center">
+  <label class="flex flex-col items-center gap-1 text-sm">
+    <span>深度</span>
+    <input type="range" id="depthSlider" min="1" max="12" value="7" class="w-32" aria-label="細分深度">
+    <span id="depthVal" class="text-emerald-300">7</span>
+  </label>
+  <label class="flex flex-col items-center gap-1 text-sm">
+    <span>セグメント色</span>
+    <input type="color" id="segColor" value="#10b981" aria-label="セグメント色">
+  </label>
+  <label class="flex flex-col items-center gap-1 text-sm">
+    <span>テキスト色</span>
+    <input type="color" id="textColor" value="#6ee7b7" aria-label="テキスト色">
+  </label>
+  <button id="playBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded font-semibold transition" aria-label="アニメーション再生">▶ Play</button>
+  <button id="resetBtn" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded font-semibold transition" aria-label="リセット">↺ Reset</button>
+</div>
+<canvas id="canvas" width="900" height="720" class="rounded-lg border border-gray-700 max-w-full" aria-label="カントール集合フラクタルキャンバス" role="img"></canvas>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const depthSlider = document.getElementById('depthSlider');
+const depthVal = document.getElementById('depthVal');
+const segColorEl = document.getElementById('segColor');
+const textColorEl = document.getElementById('textColor');
+const playBtn = document.getElementById('playBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+let animTimeout = null;
+let currentLevel = 0;
+let maxDepth = 7;
+let playing = false;
+
+function clearCanvas() {
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function cantorSegments(level) {
+  let segs = [[0, 1]];
+  for (let i = 0; i < level; i++) {
+    const next = [];
+    for (const [a, b] of segs) {
+      const third = (b - a) / 3;
+      next.push([a, a + third]);
+      next.push([b - third, b]);
+    }
+    segs = next;
+  }
+  return segs;
+}
+
+function drawLevel(level, segColor, textColor) {
+  const depth = parseInt(depthSlider.value);
+  const margin = 60;
+  const totalWidth = canvas.width - margin * 2;
+  const rowHeight = Math.min(48, (canvas.height - 80) / (depth + 1));
+  const barHeight = Math.max(3, rowHeight * 0.45);
+  const y = 40 + level * rowHeight;
+
+  const segs = cantorSegments(level);
+  ctx.fillStyle = segColor;
+  for (const [a, b] of segs) {
+    const x = margin + a * totalWidth;
+    const w = (b - a) * totalWidth;
+    if (w >= 0.5) {
+      ctx.fillRect(x, y, w, barHeight);
+    }
+  }
+
+  const measure = Math.pow(2 / 3, level).toFixed(6);
+  ctx.fillStyle = textColor;
+  ctx.font = `${Math.max(9, Math.min(13, rowHeight * 0.35))}px monospace`;
+  ctx.textAlign = 'left';
+  ctx.fillText(`L${level}  μ=(2/3)^${level}=${measure}`, margin, y + barHeight + rowHeight * 0.35);
+}
+
+function drawAll(upToLevel) {
+  clearCanvas();
+  const segColor = segColorEl.value;
+  const textColor = textColorEl.value;
+  for (let i = 0; i <= upToLevel; i++) {
+    drawLevel(i, segColor, textColor);
+  }
+}
+
+function startPlay() {
+  if (playing) return;
+  playing = true;
+  maxDepth = parseInt(depthSlider.value);
+  currentLevel = 0;
+  clearCanvas();
+  playBtn.textContent = '⏸ Playing...';
+  playBtn.disabled = true;
+
+  function step() {
+    const segColor = segColorEl.value;
+    const textColor = textColorEl.value;
+    drawLevel(currentLevel, segColor, textColor);
+    currentLevel++;
+    if (currentLevel <= maxDepth) {
+      animTimeout = setTimeout(step, 300);
+    } else {
+      playing = false;
+      playBtn.textContent = '▶ Play';
+      playBtn.disabled = false;
+    }
+  }
+  step();
+}
+
+function reset() {
+  if (animTimeout) clearTimeout(animTimeout);
+  playing = false;
+  playBtn.textContent = '▶ Play';
+  playBtn.disabled = false;
+  drawAll(parseInt(depthSlider.value));
+}
+
+depthSlider.addEventListener('input', () => {
+  depthVal.textContent = depthSlider.value;
+  if (!playing) drawAll(parseInt(depthSlider.value));
+});
+
+segColorEl.addEventListener('input', () => { if (!playing) drawAll(parseInt(depthSlider.value)); });
+textColorEl.addEventListener('input', () => { if (!playing) drawAll(parseInt(depthSlider.value)); });
+
+playBtn.addEventListener('click', () => {
+  if (animTimeout) clearTimeout(animTimeout);
+  playing = false;
+  startPlay();
+});
+resetBtn.addEventListener('click', reset);
+
+depthVal.textContent = depthSlider.value;
+drawAll(parseInt(depthSlider.value));
+</script>
+</body>
+</html>
